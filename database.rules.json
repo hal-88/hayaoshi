@@ -314,6 +314,40 @@
           ".validate": false
         }
       }
+    },
+    "eigorun": {
+      "rank": {
+        "$cls": {
+          "$mode": {
+            ".read": "auth != null && ($mode === 'm1' || $mode === 'm2') && $cls.length <= 24",
+            ".indexOn": [
+              "best"
+            ],
+            "$name": {
+              ".write": "auth != null && ($mode === 'm1' || $mode === 'm2') && $cls.length <= 24 && $name.length <= 30 && (!data.exists() || data.child('uid').val() === auth.uid)",
+              ".validate": "newData.hasChildren(['name', 'best', 'uid', 'at'])",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10"
+              },
+              "best": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20000 && (!data.exists() || newData.val() >= data.val())"
+              },
+              "char": {
+                ".validate": "newData.isString() && newData.val().length <= 12"
+              },
+              "uid": {
+                ".validate": "newData.val() === auth.uid"
+              },
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
