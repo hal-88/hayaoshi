@@ -5,7 +5,7 @@
 (function () {
   const SDK = '10.14.1';
   const SDK_FILES = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-database-compat.js'];
-  const SUBJECT_KEYS = ['kokugo', 'sansu', 'shakai', 'rika', 'all', 'history']; // history は歴史イベントのランキング
+  const SUBJECT_KEYS = ['kokugo', 'sansu', 'shakai', 'rika', 'all', 'history', 'fuyu']; // history・fuyu はイベントのランキング
 
   let mode = null; // 'firebase' | 'test'
   let db = null;
@@ -221,7 +221,7 @@
   }
   // 累計点数
   function addPoints(key, name, delta) { return addTo(key, name, 'totalPoints', delta); }
-  // 歴史イベントの点
+  // イベントの点
   function addEventPoints(key, name, delta) { return addTo(key, name, 'eventPoints', delta); }
 
   // ---------- ガチャ ----------
@@ -232,9 +232,9 @@
   function pullGacha(key, count) {
     return pullFrom(key, count, 'totalPoints', 'accessories', (min) => Avatar.drawAccessory(min));
   }
-  // 歴史イベントのガチャ：イベントの点 → 偉人スキン
-  function pullSkinGacha(key, count) {
-    return pullFrom(key, count, 'eventPoints', 'skins', (min) => Skins.draw(min));
+  // イベントのガチャ：イベントの点 → スキン（set のスキンだけが出る）
+  function pullSkinGacha(key, count, set) {
+    return pullFrom(key, count, 'eventPoints', 'skins', (min) => Skins.draw(min, set));
   }
 
   async function pullFrom(key, count, pointsField, ownedField, drawFn) {
@@ -295,6 +295,23 @@
     return out;
   }
 
+  // ---------- 称号（先生がわたす。みんなが読める）----------
+  // { 名前キー: '歴史王' } の形。1分は おぼえておく（何回も読みに行かない）
+  let titlesCache = null;
+  let titlesAt = 0;
+  async function getTitles() {
+    if (mode === 'test') return testGet('titles') || {};
+    if (titlesCache && Date.now() - titlesAt < 60000) return titlesCache;
+    try {
+      const snap = await db.ref('titles').get();
+      titlesCache = snap.val() || {};
+    } catch (e) {
+      titlesCache = titlesCache || {}; // 読めないときは 称号なしで進む
+    }
+    titlesAt = Date.now();
+    return titlesCache;
+  }
+
   function toList(obj) {
     return Object.keys(obj || {}).map((k) => Object.assign({ key: k }, obj[k]))
       .filter((x) => typeof x.best === 'number');
@@ -333,7 +350,7 @@
     teacherEmail, isTeacher, signInTeacher, signOutTeacher,
     deviceOk, hasPass, setPass, checkPass,
     getPlayer, savePlayer, addPoints, addEventPoints, pullGacha, pullSkinGacha, GACHA_COST,
-    submitScore, getBest, getAllBest, getRanking, getRank, updateRankingProfile,
+    submitScore, getBest, getAllBest, getRanking, getRank, updateRankingProfile, getTitles,
     mode: () => mode, uid: () => uid, db: () => db,
   };
 })();

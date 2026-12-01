@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   let current = null;   // パーツ
   let equipped = null;  // { head, face }
-  let skin = '';        // 偉人スキン（'' はなし）
+  let skin = '';        // スキン（'' はなし）
   let onDone = null;
 
   // options: { canCancel, start(はじめのパーツ), onDone({avatar, equipped} または null) }
@@ -110,7 +110,7 @@
     $('acc-progress-bar').style.width = (have / all) * 100 + '%';
   }
 
-  // 偉人スキン：持っているものだけ（えらぶと、キャラの絵そのものがスキンになる）
+  // スキン：持っているものだけ（えらぶと、キャラの絵そのものがスキンになる）
   function buildSkins() {
     const grid = $('maker-skin-grid');
     grid.innerHTML = '';
@@ -128,8 +128,8 @@
     add('', 'スキンなし', Avatar.render(current, { equipped, skin: '' }));
     owned.forEach((x) => add(x.id, x.name, Skins.render(x.id)));
     $('maker-skin-help').textContent = owned.length
-      ? 'スキンをつけると、キャラの絵が 偉人の絵に かわるよ（パーツやアクセサリーは 見えなくなる）'
-      : '偉人スキンは、期間限定の「歴史イベント」の 偉人ガチャで ゲットできるよ';
+      ? 'スキンをつけると、キャラの絵が スキンの絵に かわるよ（パーツやアクセサリーは 見えなくなる）'
+      : 'スキンは、期間限定の イベントの ガチャで ゲットできるよ';
   }
 
   function strong(t) {

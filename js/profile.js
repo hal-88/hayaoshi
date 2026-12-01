@@ -38,7 +38,7 @@
     return out;
   }
 
-  // 持っていない偉人スキンはつけられない
+  // 持っていないスキンはつけられない
   function cleanSkin(id, skins) {
     return id && skins && skins[id] && window.Skins && Skins.get(id) ? id : '';
   }
@@ -183,8 +183,8 @@
     await saveLook(Avatar.load() || Avatar.DEFAULT, eq);
   }
 
-  // ---------- 歴史イベント ----------
-  // イベントの点をためて、歴史チャレンジのランキング（1回の点のベスト）にものせる
+  // ---------- 期間限定イベント ----------
+  // イベントの点をためて、チャレンジのランキング（1回の点のベスト）にものせる
   async function applyEvent(subject, score) {
     let total = state.eventPoints || 0;
     if (score > 0) total = await Store.addEventPoints(state.key, state.name, score);
@@ -214,8 +214,8 @@
     return Math.floor((state ? state.eventPoints || 0 : 0) / Store.GACHA_COST);
   }
 
-  async function pullSkinGacha(count) {
-    const r = await Store.pullSkinGacha(state.key, count);
+  async function pullSkinGacha(count, set) {
+    const r = await Store.pullSkinGacha(state.key, count, set);
     if (r.results || r.reason === 'points') {
       state.eventPoints = r.points;
       state.skins = r.owned;

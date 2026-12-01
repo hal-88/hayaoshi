@@ -14,6 +14,12 @@
   function updateMenu() {
     $('menu-avatar').innerHTML = Avatar.renderCurrent();
     $('menu-name').textContent = Profile.name();
+    // 称号（先生がわたしたもの）を 名前の前に出す
+    Store.getTitles().then((t) => {
+      const title = t[Profile.key()] || '';
+      $('menu-title').textContent = title;
+      $('menu-title').hidden = !title;
+    });
     $('menu-points').textContent = Profile.totalPoints().toLocaleString();
     $('test-badge').hidden = Store.mode() !== 'test';
     // ガチャのカード
@@ -277,10 +283,10 @@
     const wrap = $('subject-list');
     wrap.innerHTML = '';
     const list = Questions.SUBJECTS.filter((s) => !s.battleOnly);
-    // 歴史イベントの間は、オールジャンルの横に「歴史チャレンジ」（イベントの点がたまる）
+    // イベントの間は、オールジャンルの横に イベントのチャレンジ（イベントの点がたまる）
     if (HistoryEvent.isOpen()) {
       const ev = Questions.getSubject(HistoryEvent.EVENT.subject);
-      list.push(Object.assign({}, ev, { label: '歴史チャレンジ', isEvent: true }));
+      list.push(Object.assign({}, ev, { label: HistoryEvent.EVENT.challenge, isEvent: true }));
     }
     list.forEach((s) => {
       const b = document.createElement('button');
@@ -324,9 +330,9 @@
     $('result-total').textContent = r.total;
     $('result-correct').textContent = r.correct;
     $('result-avgchar').textContent = r.avgChar == null ? '-' : r.avgChar;
-    const isEvent = key === HistoryEvent.EVENT.subject; // 歴史イベントは「イベントの点」がたまる（ランキングはイベントの中）
+    const isEvent = key === HistoryEvent.EVENT.subject; // イベントのチャレンジは「イベントの点」がたまる（ランキングはイベントの中）
     $('rp-label').textContent = isEvent ? 'イベントの点' : 'ためた点';
-    $('btn-result-gacha').textContent = isEvent ? '🎁 偉人ガチャを引く' : '🎁 ガチャを引く';
+    $('btn-result-gacha').textContent = isEvent ? '🎁 ' + HistoryEvent.EVENT.gacha + 'を引く' : '🎁 ガチャを引く';
     $('result-best').textContent = Math.max(Profile.best(key), r.total);
     $('result-newbest').hidden = true;
     $('result-rank').hidden = true;
@@ -353,10 +359,10 @@
         }, 1200);
       }
       if (res.rank && res.rank <= 10) {
-        $('result-rank').textContent = '🏆 ' + (isEvent ? '歴史チャレンジ' : r.subject.label) + ' ランキング ' + res.rank + '位！';
+        $('result-rank').textContent = '🏆 ' + (isEvent ? HistoryEvent.EVENT.challenge : r.subject.label) + ' ランキング ' + res.rank + '位！';
         $('result-rank').hidden = false;
       }
-      showPoints(res, isEvent ? '偉人ガチャ' : undefined);
+      showPoints(res, isEvent ? HistoryEvent.EVENT.gacha : undefined);
     }).catch(() => {
       $('rp-next').textContent = '記録を 保存できませんでした（インターネットを たしかめてね）';
     });

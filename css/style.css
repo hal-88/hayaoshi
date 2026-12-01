@@ -880,6 +880,25 @@ kbd {
 .menu-name b { background: linear-gradient(transparent 60%, var(--yellow) 60%, var(--yellow) 92%, transparent 92%); padding: 0 .15em; }
 .menu-points { font-weight: 800; color: var(--ink-soft); font-size: clamp(14px, 2.4vmin, 18px); }
 .menu-points b { font-family: var(--display); font-weight: 400; color: var(--coral); font-size: 1.3em; }
+/* ---- 称号（先生がわたす。名前の前につく） ---- */
+.title-badge {
+  display: inline-block;
+  flex: 0 0 auto;
+  margin-right: .4em;
+  padding: .1em .7em;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff6c2, #ffd23f);
+  color: var(--ink);
+  font-size: .6em;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.title-badge::before { content: '👑 '; }
+.title-badge[hidden] { display: none; }
+.rank-row .title-badge { display: block; width: fit-content; margin: 0 0 1px; padding: 0 .7em; font-size: clamp(11px, 1.6vmin, 13px); line-height: 1.35; }
 .test-badge {
   margin-top: -8px;
   padding: 4px 16px;
@@ -1625,7 +1644,7 @@ kbd {
 /* ===== 期間限定：歴史イベント ===== */
 .menu-wide.half { grid-column: auto; }
 .menu-event { position: relative; }
-.menu-event:disabled { background: #ffe3c4; border-color: var(--ink); color: var(--ink); box-shadow: 0 7px 0 var(--ink); opacity: .75; }
+.menu-event:disabled { background: #dcefff; border-color: var(--ink); color: var(--ink); box-shadow: 0 7px 0 var(--ink); opacity: .75; }
 .menu-event:disabled .menu-icon { filter: none; opacity: 1; border-color: var(--ink); }
 .menu-ribbon {
   position: absolute;

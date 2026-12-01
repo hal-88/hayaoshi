@@ -1,12 +1,15 @@
-// 期間限定イベント（歴史チャレンジ＋偉人ガチャ）
-// 期間・名前を変えるときは、ここの EVENT だけを直す。
+// 期間限定イベント（チャレンジ10問＋スキンのガチャ）
+// 期間・名前・問題・スキンを変えるときは、ここの EVENT を直す（画面の文は index.html の「イベント」のところ）。
 (function () {
   const EVENT = {
-    name: '歴史イベント',
-    subject: 'history',                    // js/questions.js の EXTRA にある「歴史」
-    start: '2026-11-21T00:00:00+09:00',    // 始まる日時（日本時間）
-    end: '2026-12-01T23:59:59+09:00',      // 終わる日時（日本時間）
-    label: '11/21（土）〜12/1（火）',
+    name: '冬イベント',
+    subject: 'fuyu',                       // js/questions.js の EXTRA にある問題（一般常識）
+    skinSet: 'fuyu',                       // js/skins.js の set（このガチャで出るスキン）
+    challenge: 'ものしりチャレンジ',       // 10問チャレンジの名前
+    gacha: '冬ガチャ',                     // ガチャの名前
+    start: '2026-12-02T00:00:00+09:00',    // 始まる日時（日本時間）
+    end: '2026-12-18T23:59:59+09:00',      // 終わる日時（日本時間）
+    label: '12/2（水）〜12/18（金）',
   };
   const START = Date.parse(EVENT.start);
   const END = Date.parse(EVENT.end);
@@ -59,8 +62,8 @@
     $('event-period').textContent = EVENT.label;
     $('event-points').textContent = pts.toLocaleString();
     $('event-can').textContent = pulls
-      ? '偉人ガチャが ' + pulls + '回 引けるよ！'
-      : 'あと ' + (cost - (pts % cost)) + '点で 1回 引けるよ。歴史チャレンジで 点を ためよう！';
+      ? EVENT.gacha + 'が ' + pulls + '回 引けるよ！'
+      : 'あと ' + (cost - (pts % cost)) + '点で 1回 引けるよ。' + EVENT.challenge + 'で 点を ためよう！';
     $('event-can').classList.toggle('ready', pulls > 0);
     $('btn-skin-1').disabled = busy || pulls < 1;
     $('btn-skin-10').disabled = busy || pulls < 10;
@@ -70,7 +73,7 @@
     renderCollection();
   }
 
-  // ---------- 歴史チャレンジのランキング ----------
+  // ---------- チャレンジのランキング ----------
   let rankLoad = 0;
   async function openRanking() {
     const myId = ++rankLoad;
@@ -96,12 +99,13 @@
       : 'あなたは まだ 記録がないよ';
   }
 
-  // 12人のコレクション（まだの人は「？」）
+  // このイベントのスキンのコレクション（まだのものは「？」）
   function renderCollection() {
     const owned = Profile.skins();
     const grid = $('skin-grid');
     grid.innerHTML = '';
-    Skins.SKINS.forEach((x) => {
+    const all = Skins.inSet(EVENT.skinSet);
+    all.forEach((x) => {
       const d = document.createElement('div');
       const has = !!owned[x.id];
       d.className = 'skin-card rarity-' + x.rarity + (has ? '' : ' locked') + (Profile.skin() === x.id ? ' wearing' : '');
@@ -110,7 +114,7 @@
       d.querySelector('.skin-name').textContent = has ? x.name : Skins.RARITY[x.rarity].label;
       grid.appendChild(d);
     });
-    $('skin-owned').textContent = '集めた 偉人 ' + Skins.owned(owned).length + ' / ' + Skins.SKINS.length;
+    $('skin-owned').textContent = '集めた スキン ' + all.filter((x) => owned[x.id]).length + ' / ' + all.length;
   }
 
   async function play() {
@@ -119,7 +123,7 @@
     window.App.startPractice(EVENT.subject);
   }
 
-  // ---------- 偉人ガチャ ----------
+  // ---------- スキンのガチャ ----------
   async function pull(count) {
     if (busy || !isOpen() || Profile.skinPulls() < count) return;
     busy = true;
@@ -133,7 +137,7 @@
     setTimeout(() => Sound.play('beep'), 700);
     let r;
     try {
-      [r] = await Promise.all([Profile.pullSkinGacha(count), wait(1100)]);
+      [r] = await Promise.all([Profile.pullSkinGacha(count, EVENT.skinSet), wait(1100)]);
     } catch (e) {
       busy = false;
       m.classList.remove('turning');
@@ -174,12 +178,12 @@
       $('skin-result-title').textContent = TITLE[single.rarity];
       $('skin-result-sum').textContent = results[0].isNew
         ? '「' + single.name + '」の スキンを ゲットしたよ！'
-        : '「' + single.name + '」は もう持っているよ。つぎは ちがう偉人を ねらおう！';
+        : '「' + single.name + '」は もう持っているよ。つぎは ちがうスキンを ねらおう！';
     } else {
       single = null;
       $('skin-result-title').textContent = '10連ガチャの けっか';
       $('skin-result-sum').textContent = news
-        ? '新しい 偉人が ' + news + '人！' + (best === 'sr' ? ' スーパーレアも 出たよ！' : '')
+        ? '新しい スキンが ' + news + 'こ！' + (best === 'sr' ? ' スーパーレアも 出たよ！' : '')
         : 'ぜんぶ もう持っていたよ…。つぎは きっと 出る！';
     }
     $('skin-result').classList.toggle('is-sr', best === 'sr');

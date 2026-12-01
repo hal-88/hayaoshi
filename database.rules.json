@@ -47,7 +47,7 @@
         },
         "skins": {
           "$id": {
-            ".validate": "newData.val() === true && $id.length <= 20"
+            ".validate": "newData.val() === true && $id.length <= 20 && (!$id.beginsWith('g_') || data.exists() || auth.token.email === 'sensei@example.com')"
           }
         },
         "skin": {
@@ -59,6 +59,13 @@
         "$other": {
           ".validate": false
         }
+      }
+    },
+    "titles": {
+      ".read": "auth != null",
+      "$key": {
+        ".write": "auth != null && auth.token.email === 'sensei@example.com'",
+        ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12 && $key.length <= 40"
       }
     },
     "secrets": {
@@ -88,7 +95,7 @@
         ".indexOn": [
           "best"
         ],
-        ".validate": "$subject === 'kokugo' || $subject === 'sansu' || $subject === 'shakai' || $subject === 'rika' || $subject === 'all' || $subject === 'history'",
+        ".validate": "$subject === 'kokugo' || $subject === 'sansu' || $subject === 'shakai' || $subject === 'rika' || $subject === 'all' || $subject === 'history' || $subject === 'fuyu'",
         "$key": {
           ".write": "auth != null && (auth.token.email === 'sensei@example.com' || (newData.exists() && root.child('devices').child($key).child(auth.uid).exists()))",
           ".validate": "newData.hasChildren(['name', 'best']) && $key.length <= 40 && (!data.exists() || newData.child('best').val() >= data.child('best').val())",

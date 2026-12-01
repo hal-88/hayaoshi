@@ -8,10 +8,10 @@
     const wrap = $('rank-tabs');
     wrap.innerHTML = '';
     const list = Questions.SUBJECTS.filter((s) => !s.battleOnly);
-    // 歴史イベントの間は、最後に「歴史チャレンジ」のランキング（イベント画面のランキングと同じもの）
+    // イベントの間は、最後に イベントのチャレンジのランキング（イベント画面のランキングと同じもの）
     if (HistoryEvent.isOpen()) {
       const ev = Questions.getSubject(HistoryEvent.EVENT.subject);
-      list.push(Object.assign({}, ev, { label: '歴史チャレンジ', isEvent: true }));
+      list.push(Object.assign({}, ev, { label: HistoryEvent.EVENT.challenge, isEvent: true }));
     }
     list.forEach((s) => {
       const b = document.createElement('button');
@@ -62,11 +62,11 @@
     $('rank-me').textContent = myBest
       ? 'あなたの ベスト記録：' + myBest + '点（' + myRank + '位）'
       : currentSubject === HistoryEvent.EVENT.subject
-        ? 'あなたは まだ 歴史チャレンジの 記録がないよ'
+        ? 'あなたは まだ ' + HistoryEvent.EVENT.challenge + 'の 記録がないよ'
         : 'あなたは まだ この教科の 記録がないよ';
   }
 
-  // 上位10人を ならべる（歴史イベントのランキングでも使う）
+  // 上位10人を ならべる（イベントのランキングでも使う）
   function renderRows(list, rows) {
     list.innerHTML = '';
     let rank = 0;
@@ -82,7 +82,20 @@
       li.querySelector('.rank-avatar').innerHTML = Avatar.render(r.avatar || Avatar.DEFAULT);
       li.querySelector('.rank-name').textContent = r.name || '？';
       li.querySelector('.rank-score').textContent = r.best + '点';
+      li.dataset.key = r.key || '';
       list.appendChild(li);
+    });
+    // 称号（先生がわたしたもの）を 名前の前に つける
+    Store.getTitles().then((t) => {
+      list.querySelectorAll('.rank-row').forEach((li) => {
+        const title = t[li.dataset.key];
+        if (!title || li.querySelector('.title-badge')) return;
+        const b = document.createElement('span');
+        b.className = 'title-badge';
+        b.textContent = title;
+        const nm = li.querySelector('.rank-name'); // 称号は 名前の上に のせる（横にならべると 名前が 切れるため）
+        nm.insertBefore(b, nm.firstChild);
+      });
     });
   }
 

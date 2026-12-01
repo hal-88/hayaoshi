@@ -118,3 +118,31 @@
   box-shadow: 0 5px 0 var(--ink);
 }
 .admin-pass:focus { box-shadow: 0 5px 0 var(--ink), 0 0 0 6px rgba(255, 201, 60, .55); }
+
+/* ---- ごほうび（称号・限定スキンを わたす） ---- */
+.gift-check { flex: 0 0 auto; width: 26px; height: 26px; accent-color: var(--coral); }
+.gift-title {
+  flex: 0 0 auto;
+  width: 10em;
+  padding: 6px 10px;
+  border: 2.5px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: 15px;
+}
+.gift-skin { display: flex; align-items: center; gap: 6px; font-weight: 800; }
+.gift-skin select {
+  padding: 6px 10px;
+  border: 2.5px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+}
+.gift-preview { width: 60px; height: 60px; border-width: 2.5px; box-shadow: none; }
+.gift-preview[hidden] { display: none; }
+.admin-bar .gift-go { margin-left: auto; }

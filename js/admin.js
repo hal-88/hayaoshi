@@ -1,4 +1,4 @@
-// 先生用画面：ランキング・プレイヤー・対戦の部屋を消す
+// 先生用画面：ランキング・プレイヤー・対戦の部屋を消す／ごほうび（称号・限定スキン）をわたす
 (function () {
   const $ = (id) => document.getElementById(id);
   let db = null;
@@ -69,6 +69,7 @@
     $('lock').hidden = true;
     $('panel').hidden = false;
     buildSubjects();
+    buildGiftSubjects();
     showPane('ranking');
   }
 
@@ -83,13 +84,14 @@
   function showPane(name) {
     pane = name;
     document.querySelectorAll('.admin-tab').forEach((b) => b.classList.toggle('active', b.dataset.pane === name));
-    ['ranking', 'players', 'rooms'].forEach((n) => { $('pane-' + n).hidden = n !== name; });
+    ['ranking', 'players', 'rooms', 'gohoubi'].forEach((n) => { $('pane-' + n).hidden = n !== name; });
     reload();
   }
 
   function reload() {
     if (pane === 'ranking') loadRanking();
     else if (pane === 'players') loadPlayers();
+    else if (pane === 'gohoubi') loadGift();
     else loadRooms();
   }
 
@@ -300,6 +302,152 @@
     run(() => db.ref().update(up), '部屋を ぜんぶ 消しました');
   }
 
+  // ---------- ごほうび（称号・限定スキンを わたす）----------
+  // 称号は titles/{名前キー}、限定スキンは players/{名前キー}/skins/{g_で始まるid} に入る。
+  // どちらも データベースのルールで「先生のアカウントだけ」が わたせる。
+  let giftSubject = 'history';
+  let giftList = []; // いま画面に出ている人（上から順）
+
+  function buildGiftSubjects() {
+    const wrap = $('gift-subjects');
+    wrap.innerHTML = '';
+    Questions.EXTRA.concat(Questions.SUBJECTS.filter((s) => !s.battleOnly)).forEach((s) => {
+      const b = document.createElement('button');
+      b.className = 'rank-tab';
+      b.dataset.key = s.key;
+      b.style.setProperty('--c', s.color);
+      b.textContent = s.adminLabel || s.label;
+      b.addEventListener('click', () => { giftSubject = s.key; loadGift(); });
+      wrap.appendChild(b);
+    });
+    const sel = $('gift-skin');
+    sel.innerHTML = '';
+    Skins.inSet('gentei').forEach((x) => sel.add(new Option(x.name, x.id)));
+    sel.add(new Option('わたさない', ''));
+    showGiftSkin();
+  }
+
+  function showGiftSkin() {
+    const id = $('gift-skin').value;
+    $('gift-skin-preview').innerHTML = id ? Skins.render(id) : '';
+    $('gift-skin-preview').hidden = !id;
+  }
+
+  // その人が 持っている 限定スキン（g_ で始まるもの）
+  function giftSkinsOf(key) {
+    const own = (players[key] && players[key].skins) || {};
+    return Object.keys(own).filter((id) => id.indexOf('g_') === 0);
+  }
+
+  async function loadGift() {
+    $('gift-subjects').querySelectorAll('.rank-tab').forEach((b) => b.classList.toggle('active', b.dataset.key === giftSubject));
+    const rows = $('gift-rows');
+    empty(rows, '読みこみ中…');
+    giftList = [];
+    let ranking, titles;
+    try {
+      [ranking, titles, players] = await Promise.all([
+        db.ref('rankings/' + giftSubject).get().then((s) => s.val() || {}),
+        db.ref('titles').get().then((s) => s.val() || {}).catch(() => null), // ルールが まだのとき
+        db.ref('players').get().then((s) => s.val() || {}),
+      ]);
+    } catch (e) {
+      empty(rows, '読みこめませんでした');
+      return;
+    }
+    $('btn-gift').disabled = !titles;
+    if (!titles) {
+      empty(rows, '称号の場所が まだ ありません。Firebase のルールを 新しいもの（database.rules.json）に はりかえてから、読みなおしてください。');
+      $('gift-count').textContent = '';
+      return;
+    }
+    const list = Object.keys(ranking).map((k) => Object.assign({ key: k }, ranking[k]))
+      .filter((x) => typeof x.best === 'number')
+      .sort((a, b) => b.best - a.best || (a.updatedAt || 0) - (b.updatedAt || 0));
+    const label = subjectLabel(giftSubject);
+    const word = (Questions.getSubject(giftSubject) || {}).label || '';
+    $('gift-count').textContent = label + '：' + list.length + '人の 記録（上位10人を 出しています）';
+    if (!list.length) { empty(rows, 'まだ 記録が ありません'); return; }
+    rows.innerHTML = '';
+    let rank = 0;
+    let prev = null;
+    list.forEach((r, i) => {
+      if (r.best !== prev) rank = i + 1;
+      prev = r.best;
+      if (rank > 10) return;
+      r.rank = rank;
+      const cur = titles[r.key] || '';
+      const own = giftSkinsOf(r.key);
+      const row = document.createElement('div');
+      row.className = 'admin-row gift-row';
+      row.innerHTML = '<input type="checkbox" class="gift-check" aria-label="わたす">' +
+        '<span class="admin-no"></span><span class="avatar-badge admin-avatar"></span>' +
+        '<span class="admin-main"><b class="admin-name"></b><small class="admin-meta"></small></span>' +
+        '<span class="admin-value"></span>' +
+        '<input type="text" class="gift-title" maxlength="12" placeholder="称号（なし）" aria-label="称号">' +
+        '<button class="btn btn-small btn-ghost gift-undo">とりけす</button>';
+      row.querySelector('.gift-check').checked = rank <= 5; // 上位5人（同じ点の人も）に 最初からチェック
+      row.querySelector('.admin-no').textContent = rank + '位';
+      row.querySelector('.admin-avatar').innerHTML = Avatar.render(r.avatar || Avatar.DEFAULT);
+      row.querySelector('.admin-name').textContent = r.name || r.key;
+      const has = [];
+      if (cur) has.push('称号「' + cur + '」');
+      own.forEach((id) => has.push('スキン「' + ((Skins.get(id) || {}).name || id) + '」'));
+      row.querySelector('.admin-meta').textContent = has.length ? 'わたしずみ：' + has.join('・') : 'まだ 何も わたしていません';
+      row.querySelector('.admin-value').textContent = r.best + '点';
+      row.querySelector('.gift-title').value = cur || (word ? word + (rank === 1 ? '王' : 'はかせ') : '');
+      const undo = row.querySelector('.gift-undo');
+      undo.disabled = !has.length;
+      undo.addEventListener('click', () => undoGift(r, own));
+      r.row = row;
+      giftList.push(r);
+      rows.appendChild(row);
+    });
+  }
+
+  async function giveGift() {
+    const skinId = $('gift-skin').value;
+    const skinName = skinId ? (Skins.get(skinId) || {}).name || skinId : '';
+    const up = {};
+    const names = [];
+    let noPlayer = 0;
+    giftList.forEach((r) => {
+      if (!r.row.querySelector('.gift-check').checked) return;
+      const title = r.row.querySelector('.gift-title').value.trim().slice(0, 12);
+      if (title) up['titles/' + r.key] = title;
+      if (skinId) {
+        if (players[r.key]) up['players/' + r.key + '/skins/' + skinId] = true;
+        else noPlayer++;
+      }
+      names.push(r.rank + '位 ' + (r.name || r.key) + (title ? '（' + title + '）' : ''));
+    });
+    if (!names.length || !Object.keys(up).length) { status('わたす人に チェックを 入れてください', true); return; }
+    if (!confirm(names.length + '人に わたしますか？\n\n' + names.join('\n') + '\n\n限定スキン：' + (skinName || 'わたさない'))) return;
+    status('わたしています…');
+    try {
+      await db.ref().update(up);
+      status(names.length + '人に わたしました' + (noPlayer ? '（' + noPlayer + '人は 名前の記録が なく、スキンは わたせませんでした）' : ''));
+    } catch (e) {
+      status('わたせませんでした。Firebase のルールが 新しいか たしかめてください：' + (e.message || e), true);
+    }
+    loadGift();
+  }
+
+  // まちがえて わたしたとき用：その人の 称号と 限定スキンを もどす
+  async function undoGift(r, own) {
+    if (!confirm('「' + (r.name || r.key) + '」さんの 称号と 限定スキンを とりけしますか？')) return;
+    const up = { ['titles/' + r.key]: null };
+    own.forEach((id) => { up['players/' + r.key + '/skins/' + id] = null; });
+    status('とりけしています…');
+    try {
+      await db.ref().update(up);
+      status((r.name || r.key) + 'さんの ごほうびを とりけしました');
+    } catch (e) {
+      status('とりけせませんでした：' + (e.message || e), true);
+    }
+    loadGift();
+  }
+
   // ---------- はじめ ----------
   async function init() {
     $('teacher-email').textContent = window.TEACHER_EMAIL || '（js/firebase-config.js に TEACHER_EMAIL がありません）';
@@ -313,6 +461,8 @@
     $('btn-rank-clear').addEventListener('click', clearRanking);
     $('btn-rooms-clear').addEventListener('click', clearRooms);
     $('player-search').addEventListener('input', renderPlayers);
+    $('gift-skin').addEventListener('change', showGiftSkin);
+    $('btn-gift').addEventListener('click', giveGift);
 
     // もう先生のアカウントでログインしていれば、そのまま開く
     try {

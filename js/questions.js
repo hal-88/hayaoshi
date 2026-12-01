@@ -14,6 +14,8 @@
   // tag の問題を from の教科から集める。イベントの点とイベントのランキングになる
   const EXTRA = [
     { key: 'history', label: '歴史', adminLabel: '歴史イベント', badge: '歴', from: 'shakai', tag: 'history', color: '#c0702a' },
+    // 冬イベント：一般常識の問題（file の問題をそのまま使う）
+    { key: 'fuyu', label: 'ものしり', adminLabel: '冬イベント', badge: '冬', file: 'data/questions/joushiki.json', color: '#2f7fc0' },
   ];
 
   const cache = {};
@@ -27,7 +29,7 @@
     return list;
   }
 
-  // key: 'shakai' | 'rika' | 'kokugo' | 'sansu' | 'rekishi' | 'all' | 'history'（イベント）
+  // key: 'shakai' | 'rika' | 'kokugo' | 'sansu' | 'rekishi' | 'all' | 'history'・'fuyu'（イベント）
   async function load(key) {
     const tagged = getSubject(key);
     if (tagged && tagged.tag) {
