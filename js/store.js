@@ -312,6 +312,36 @@
     return titlesCache;
   }
 
+  // 持っている称号（titleBox/{名前キー}/{称号}=true。先生がわたす）。1分は おぼえておく
+  let myTitlesKey = null;
+  let myTitlesList = [];
+  let myTitlesAt = 0;
+  async function getMyTitles(key) {
+    if (!key) return [];
+    if (mode === 'test') return Object.keys(testGet('titleBox/' + key) || {});
+    if (myTitlesKey === key && Date.now() - myTitlesAt < 60000) return myTitlesList;
+    let list = [];
+    try {
+      const snap = await db.ref('titleBox/' + key).get();
+      list = Object.keys(snap.val() || {});
+    } catch (e) {
+      list = []; // 読めないときは 「持っていない」として進む
+    }
+    myTitlesKey = key;
+    myTitlesList = list;
+    myTitlesAt = Date.now();
+    return list;
+  }
+
+  // 名前の前に つける称号を えらぶ（title が からなら つけない）。持っている称号だけ（ルールでも見ている）
+  async function setTitle(key, title) {
+    if (mode === 'test') testSet('titles/' + key, title || null);
+    else await db.ref('titles/' + key).set(title || null);
+    if (titlesCache) {
+      if (title) titlesCache[key] = title; else delete titlesCache[key];
+    }
+  }
+
   function toList(obj) {
     return Object.keys(obj || {}).map((k) => Object.assign({ key: k }, obj[k]))
       .filter((x) => typeof x.best === 'number');
@@ -350,7 +380,7 @@
     teacherEmail, isTeacher, signInTeacher, signOutTeacher,
     deviceOk, hasPass, setPass, checkPass,
     getPlayer, savePlayer, addPoints, addEventPoints, pullGacha, pullSkinGacha, GACHA_COST,
-    submitScore, getBest, getAllBest, getRanking, getRank, updateRankingProfile, getTitles,
+    submitScore, getBest, getAllBest, getRanking, getRank, updateRankingProfile, getTitles, getMyTitles, setTitle,
     mode: () => mode, uid: () => uid, db: () => db,
   };
 })();

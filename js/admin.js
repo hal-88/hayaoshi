@@ -303,10 +303,20 @@
   }
 
   // ---------- ごほうび（称号・限定スキンを わたす）----------
-  // 称号は titles/{名前キー}、限定スキンは players/{名前キー}/skins/{g_で始まるid} に入る。
-  // どちらも データベースのルールで「先生のアカウントだけ」が わたせる。
-  let giftSubject = 'history';
+  // 称号は いくつも 持てる。持っている称号は titleBox/{名前キー}/{称号}=true、
+  // いま名前の前に つけている 1つは titles/{名前キー}（子どもが 自分で えらびなおせる）。
+  // 限定スキンは players/{名前キー}/skins/{g_で始まるid} に入る。
+  // わたすのは データベースのルールで「先生のアカウントだけ」。
+  let giftSubject = 'kokugo';
   let giftList = []; // いま画面に出ている人（上から順）
+  let giftTitles = {}; // いま つけている称号 { 名前キー: 称号 }
+  let giftBox = {};    // 持っている称号 { 名前キー: { 称号: true } }
+  const BAD_TITLE = /[.$#\[\]\/]/; // データベースの 名前に 使えない記号
+
+  // その人が 持っている 称号（文字のならび）
+  function giftTitlesOf(key) {
+    return Object.keys(giftBox[key] || {});
+  }
 
   function buildGiftSubjects() {
     const wrap = $('gift-subjects');
@@ -322,8 +332,8 @@
     });
     const sel = $('gift-skin');
     sel.innerHTML = '';
+    sel.add(new Option('わたさない', '')); // まちがえて わたさないよう、最初は「わたさない」
     Skins.inSet('gentei').forEach((x) => sel.add(new Option(x.name, x.id)));
-    sel.add(new Option('わたさない', ''));
     showGiftSkin();
   }
 
@@ -344,23 +354,37 @@
     const rows = $('gift-rows');
     empty(rows, '読みこみ中…');
     giftList = [];
-    let ranking, titles;
+    let ranking, titles, box;
     try {
-      [ranking, titles, players] = await Promise.all([
+      [ranking, titles, box, players] = await Promise.all([
         db.ref('rankings/' + giftSubject).get().then((s) => s.val() || {}),
         db.ref('titles').get().then((s) => s.val() || {}).catch(() => null), // ルールが まだのとき
+        db.ref('titleBox').get().then((s) => s.val() || {}).catch(() => null), // ルールが まだのとき
         db.ref('players').get().then((s) => s.val() || {}),
       ]);
     } catch (e) {
       empty(rows, '読みこめませんでした');
       return;
     }
-    $('btn-gift').disabled = !titles;
-    if (!titles) {
+    $('btn-gift').disabled = !titles || !box;
+    if (!titles || !box) {
       empty(rows, '称号の場所が まだ ありません。Firebase のルールを 新しいもの（database.rules.json）に はりかえてから、読みなおしてください。');
       $('gift-count').textContent = '';
       return;
     }
+    // 前のしくみ（1人1つ）で わたした称号を、「持っている称号」にも 入れておく
+    const fix = {};
+    Object.keys(titles).forEach((k) => {
+      const t = titles[k];
+      if (typeof t !== 'string' || BAD_TITLE.test(t) || (box[k] && box[k][t])) return;
+      fix['titleBox/' + k + '/' + t] = true;
+      box[k] = Object.assign({}, box[k], { [t]: true });
+    });
+    if (Object.keys(fix).length) {
+      try { await db.ref().update(fix); } catch (e) { /* 次に開いたとき もう一度 ためす */ }
+    }
+    giftTitles = titles;
+    giftBox = box;
     const list = Object.keys(ranking).map((k) => Object.assign({ key: k }, ranking[k]))
       .filter((x) => typeof x.best === 'number')
       .sort((a, b) => b.best - a.best || (a.updatedAt || 0) - (b.updatedAt || 0));
@@ -377,6 +401,7 @@
       if (rank > 10) return;
       r.rank = rank;
       const cur = titles[r.key] || '';
+      const mine = giftTitlesOf(r.key);
       const own = giftSkinsOf(r.key);
       const row = document.createElement('div');
       row.className = 'admin-row gift-row';
@@ -391,14 +416,14 @@
       row.querySelector('.admin-avatar').innerHTML = Avatar.render(r.avatar || Avatar.DEFAULT);
       row.querySelector('.admin-name').textContent = r.name || r.key;
       const has = [];
-      if (cur) has.push('称号「' + cur + '」');
+      mine.forEach((t) => has.push('称号「' + t + '」' + (t === cur ? '（つけている）' : '')));
       own.forEach((id) => has.push('スキン「' + ((Skins.get(id) || {}).name || id) + '」'));
       row.querySelector('.admin-meta').textContent = has.length ? 'わたしずみ：' + has.join('・') : 'まだ 何も わたしていません';
       row.querySelector('.admin-value').textContent = r.best + '点';
-      row.querySelector('.gift-title').value = cur || (word ? word + (rank === 1 ? '王' : 'はかせ') : '');
+      row.querySelector('.gift-title').value = word ? word + (rank === 1 ? '王' : 'はかせ') : '';
       const undo = row.querySelector('.gift-undo');
       undo.disabled = !has.length;
-      undo.addEventListener('click', () => undoGift(r, own));
+      undo.addEventListener('click', () => undoGift(r));
       r.row = row;
       giftList.push(r);
       rows.appendChild(row);
@@ -411,16 +436,23 @@
     const up = {};
     const names = [];
     let noPlayer = 0;
+    let bad = '';
     giftList.forEach((r) => {
       if (!r.row.querySelector('.gift-check').checked) return;
       const title = r.row.querySelector('.gift-title').value.trim().slice(0, 12);
-      if (title) up['titles/' + r.key] = title;
+      if (BAD_TITLE.test(title)) { bad = title; return; }
+      if (title) {
+        up['titleBox/' + r.key + '/' + title] = true;
+        // まだ 何も つけていない人は、この称号を つけておく（つけている人は そのまま。自分で えらびなおせる）
+        if (!giftTitles[r.key]) up['titles/' + r.key] = title;
+      }
       if (skinId) {
         if (players[r.key]) up['players/' + r.key + '/skins/' + skinId] = true;
         else noPlayer++;
       }
       names.push(r.rank + '位 ' + (r.name || r.key) + (title ? '（' + title + '）' : ''));
     });
+    if (bad) { status('称号「' + bad + '」には 使えない記号（ . $ # [ ] / ）が 入っています', true); return; }
     if (!names.length || !Object.keys(up).length) { status('わたす人に チェックを 入れてください', true); return; }
     if (!confirm(names.length + '人に わたしますか？\n\n' + names.join('\n') + '\n\n限定スキン：' + (skinName || 'わたさない'))) return;
     status('わたしています…');
@@ -433,11 +465,28 @@
     loadGift();
   }
 
-  // まちがえて わたしたとき用：その人の 称号と 限定スキンを もどす
-  async function undoGift(r, own) {
-    if (!confirm('「' + (r.name || r.key) + '」さんの 称号と 限定スキンを とりけしますか？')) return;
-    const up = { ['titles/' + r.key]: null };
-    own.forEach((id) => { up['players/' + r.key + '/skins/' + id] = null; });
+  // まちがえて わたしたとき用：その行の らんに 書いてある称号と、上で えらんでいる限定スキンを もどす
+  async function undoGift(r) {
+    const title = r.row.querySelector('.gift-title').value.trim();
+    const skinId = $('gift-skin').value;
+    const mine = giftTitlesOf(r.key);
+    const up = {};
+    const what = [];
+    if (title && !BAD_TITLE.test(title) && mine.indexOf(title) >= 0) {
+      up['titleBox/' + r.key + '/' + title] = null;
+      // つけていた称号を とりけすときは、のこりの称号（なければ なし）に つけかえる
+      if (giftTitles[r.key] === title) up['titles/' + r.key] = mine.filter((t) => t !== title)[0] || null;
+      what.push('称号「' + title + '」');
+    }
+    if (skinId && giftSkinsOf(r.key).indexOf(skinId) >= 0) {
+      up['players/' + r.key + '/skins/' + skinId] = null;
+      what.push('スキン「' + ((Skins.get(skinId) || {}).name || skinId) + '」');
+    }
+    if (!what.length) {
+      status('とりけすものが ありません。称号の らんに とりけしたい称号を 書くか、上の「限定スキン」で とりけしたいスキンを えらんでください', true);
+      return;
+    }
+    if (!confirm('「' + (r.name || r.key) + '」さんの ' + what.join(' と ') + ' を とりけしますか？')) return;
     status('とりけしています…');
     try {
       await db.ref().update(up);

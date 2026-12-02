@@ -14,12 +14,7 @@
   function updateMenu() {
     $('menu-avatar').innerHTML = Avatar.renderCurrent();
     $('menu-name').textContent = Profile.name();
-    // 称号（先生がわたしたもの）を 名前の前に出す
-    Store.getTitles().then((t) => {
-      const title = t[Profile.key()] || '';
-      $('menu-title').textContent = title;
-      $('menu-title').hidden = !title;
-    });
+    updateTitleBadge();
     $('menu-points').textContent = Profile.totalPoints().toLocaleString();
     $('test-badge').hidden = Store.mode() !== 'test';
     // ガチャのカード
@@ -28,6 +23,65 @@
     $('menu-gacha-sub').textContent = pulls ? pulls + '回 引けるよ！' : 'あと ' + rest + '点で 引けるよ';
     $('btn-menu-gacha').classList.toggle('ready', pulls > 0);
     HistoryEvent.updateMenuCard(); // 期間限定イベントのカード
+  }
+
+  // ---- しょうごう（先生がわたしたもの）----
+  // 名前の前に 1つ 出す。いくつか 持っている子は、おして つけかえられる
+  let myTitle = '';
+  let myTitles = [];
+
+  function updateTitleBadge() {
+    const key = Profile.key();
+    const el = $('menu-title');
+    Promise.all([Store.getTitles(), Store.getMyTitles(key)]).then(([t, mine]) => {
+      if (Profile.key() !== key) return; // とちゅうで 名前が 変わった
+      myTitle = t[key] || '';
+      myTitles = mine;
+      // えらべるのは、持っている称号が あるとき（前のしくみの称号だけの子は、先生用画面を 開くまで そのまま）
+      const canPick = mine.length > 0 && (!myTitle || mine.indexOf(myTitle) >= 0);
+      el.textContent = myTitle || 'しょうごうを つける';
+      el.hidden = !myTitle && !canPick;
+      el.classList.toggle('pickable', canPick);
+      el.classList.toggle('none', !myTitle);
+      if (canPick) {
+        el.setAttribute('role', 'button');
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('aria-label', 'しょうごうを えらぶ（いま：' + (myTitle || 'なし') + '）');
+      } else {
+        el.removeAttribute('role');
+        el.removeAttribute('tabindex');
+        el.removeAttribute('aria-label');
+      }
+    });
+  }
+
+  function openTitlePick() {
+    if (!$('menu-title').classList.contains('pickable')) return;
+    Sound.play('tap');
+    const list = $('title-pick-list');
+    list.innerHTML = '';
+    myTitles.concat(['']).forEach((t) => {
+      const b = document.createElement('button');
+      b.className = 'title-chip' + (t ? '' : ' none') + (t === myTitle ? ' active' : '');
+      b.textContent = t || 'つけない';
+      b.addEventListener('click', () => pickTitle(t));
+      list.appendChild(b);
+    });
+    $('title-pick').hidden = false;
+  }
+
+  async function pickTitle(title) {
+    Sound.play('tap');
+    if (title !== myTitle) {
+      try {
+        await Store.setTitle(Profile.key(), title);
+      } catch (e) {
+        alert('しょうごうを 変えられませんでした。\nインターネットを たしかめて、もう一度 ためしてね。');
+        return;
+      }
+    }
+    $('title-pick').hidden = true;
+    updateTitleBadge();
   }
 
   // ---- 音のオン・オフ ----
@@ -462,6 +516,11 @@
     });
     $('btn-found-no').addEventListener('click', () => { Sound.play('tap'); openName(nameMode); });
     $('btn-rename').addEventListener('click', () => { Sound.play('tap'); openName('rename'); });
+    $('menu-title').addEventListener('click', openTitlePick);
+    $('menu-title').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTitlePick(); }
+    });
+    $('btn-title-pick-close').addEventListener('click', () => { Sound.play('tap'); $('title-pick').hidden = true; });
 
     $('btn-avatar').addEventListener('click', () => { Sound.play('tap'); openMakerFromMenu(); });
     $('btn-ranking').addEventListener('click', () => {

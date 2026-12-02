@@ -64,8 +64,17 @@
     "titles": {
       ".read": "auth != null",
       "$key": {
-        ".write": "auth != null && auth.token.email === 'sensei@example.com'",
+        ".write": "auth != null && (auth.token.email === 'sensei@example.com' || (root.child('devices').child($key).child(auth.uid).exists() && (!data.exists() || root.child('titleBox').child($key).child(data.val()).exists()) && (!newData.exists() || root.child('titleBox').child($key).child(newData.val()).exists())))",
         ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12 && $key.length <= 40"
+      }
+    },
+    "titleBox": {
+      ".read": "auth != null",
+      "$key": {
+        ".write": "auth != null && auth.token.email === 'sensei@example.com'",
+        "$title": {
+          ".validate": "newData.val() === true && $title.length >= 1 && $title.length <= 12 && $key.length <= 40"
+        }
       }
     },
     "secrets": {

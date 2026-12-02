@@ -898,6 +898,32 @@ kbd {
 }
 .title-badge::before { content: '👑 '; }
 .title-badge[hidden] { display: none; }
+/* いくつか持っている子は、おして つけかえられる */
+.title-badge.pickable { cursor: pointer; box-shadow: 0 2px 0 var(--ink); }
+.title-badge.pickable::after { content: ' ▾'; }
+.title-badge.pickable:active { transform: translateY(2px); box-shadow: none; }
+.title-badge.none { background: #fff; border-style: dashed; color: var(--ink-soft); }
+.title-pick-card { width: min(560px, 100%); max-height: calc(100dvh - 40px); gap: 10px; padding: 18px 18px 16px; }
+.title-pick-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; overflow-y: auto; min-height: 0; padding: 4px 2px 6px; }
+.title-chip {
+  padding: .35em 1em;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff6c2, #ffd23f);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: clamp(18px, 3vmin, 24px);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--ink);
+}
+.title-chip::before { content: '👑 '; }
+.title-chip.none { background: #fff; color: var(--ink-soft); }
+.title-chip.none::before { content: ''; }
+.title-chip.active { outline: 4px solid var(--coral); outline-offset: 2px; }
+.title-chip.active::after { content: ' ✓'; color: var(--coral); }
+.title-chip:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .rank-row .title-badge { display: block; width: fit-content; margin: 0 0 1px; padding: 0 .7em; font-size: clamp(11px, 1.6vmin, 13px); line-height: 1.35; }
 .test-badge {
   margin-top: -8px;
